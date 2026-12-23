@@ -1,7 +1,7 @@
 /*
  * LSPrivilege — CVE-2026-43499 futex PI UAF exploit
  *
- * W1: SELinux permissive -> W2: cred = init_cred -> W3: seccomp bypass ->
+ * W1: SELinux permissive -> W2: patch cred fields in place -> W3: seccomp bypass ->
  * independent root shell: ksud late-load + module watch.
  *
  * This translation unit is the thin adapter: parse, run the stage sequence and

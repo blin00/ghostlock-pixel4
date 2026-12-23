@@ -58,8 +58,13 @@ namespace lsprivilege::session::frontend {
             if (sent != 1)
                 pr_warning("failed to start root shell (child exited early)\n");
             pipes.cmd_write.reset();
-            waitpid(child, nullptr, WNOHANG);
-            (void) pipes.release_child();
+            /* The victim forks the root-shell worker and then exits (its cred
+             * fields were patched in place; no static init_cred teardown).
+             * Reap it so no zombie or old executable mapping lingers. */
+            int32_t child_status = 0;
+            while (waitpid(child, &child_status, 0) < 0 && errno == EINTR) {
+            }
+            pipes.mark_child_exited();
             parked_cmd_w.reset();
         } else if (parked_child > 0) {
             if (write(parked_cmd_w.get(), "G", 1) != 1)
