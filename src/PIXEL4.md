@@ -77,9 +77,10 @@ probe with a KernelSnitch + `rt_sigreturn` write primitive:
    order-3 slab, SLUB `cpu_partial=13`).
 2. It frees a targeted `mm_struct` slab, drains the per-CPU partial list
    (16 spray slabs + 8 prepare slabs), closes the leak memfd, and reclaims the
-   order-3 page with 400 SKBs across 16 socketpairs. The 4K/1K SKB linear-head
+   page with up to 1400 SKBs across 32 socketpairs. The 4K/1K SKB linear-head
    caches are pre-warmed so no other order-3 slab allocation consumes the
-   target page.
+   target page; the large reclaim spray also drains higher-order buddy blocks
+   if the freed slab coalesces.
 3. The same sigreturn-vregs waiter overwrite (`rt_mutex_adjust_prio_chain`)
    installs fake VMAs into the helper's `mm->mmap`; `/proc/self/maps` then
    exposes `mm->binfmt` (two 32-bit halves) and derives the KASLR slide.
@@ -90,11 +91,12 @@ probe with a KernelSnitch + `rt_sigreturn` write primitive:
 
 App-specific tuning required on this Pixel 4:
 - Android 13's phantom-process killer (`max_phantom_processes=32`) counts
-  unmanaged child processes per app and can kill Termux `sshd`. The spray clones
-  at most 8 children, pins each `mm_struct` with `/proc/<pid>/mem` (memfd holds
-  `mm_count`), then SIGKILLs and spin-reaps them on other CPUs (children are
-  unpinned; the parent runs at nice -20) so the target slab stays pure and the
-  phantom limit is never reached.
+  unmanaged child processes per app and can kill Termux `sshd`. Prepare/spray
+  allocations pin each `mm_struct` with `/proc/<pid>/mem` (memfd holds
+  `mm_count`) in batches of 8 and immediately SIGKILL/spin-reap the children on
+  other CPUs. The target slab is filled by a short gated burst (35 pre, leak
+  child, 36 post) so no background `mm_struct` allocation can land in it; the
+  children are then pinned and reaped before the collision phase.
 - The parked KASLR-leak helper kills its KernelSnitch collision pthreads (raw
   per-thread exit via a signal handler) and closes every inherited fd except
   the sockets pinning the fake payload page. Once W1 installs the write channel,
