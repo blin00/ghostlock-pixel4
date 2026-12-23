@@ -13,6 +13,7 @@
 #include "session/handoff_probe.hpp"
 #include "session/session_markers.h"
 
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <fstream>
@@ -58,13 +59,14 @@ namespace lsprivilege::session::frontend {
             if (sent != 1)
                 pr_warning("failed to start root shell (child exited early)\n");
             pipes.cmd_write.reset();
-            /* The victim forks the root-shell worker and then exits (its cred
-             * fields were patched in place; no static init_cred teardown).
-             * Reap it so no zombie or old executable mapping lingers. */
-            int32_t child_status = 0;
-            while (waitpid(child, &child_status, 0) < 0 && errno == EINTR) {
+            if (!config::runtime_config_snapshot().interactive_shell) {
+                /* Non-interactive worker is detached; the victim child exits
+                 * immediately after forking it. Reap it here. */
+                int32_t child_status = 0;
+                while (waitpid(child, &child_status, 0) < 0 && errno == EINTR) {
+                }
+                pipes.mark_child_exited();
             }
-            pipes.mark_child_exited();
             parked_cmd_w.reset();
         } else if (parked_child > 0) {
             if (write(parked_cmd_w.get(), "G", 1) != 1)
@@ -84,6 +86,16 @@ namespace lsprivilege::session::frontend {
             char tag[64];
             snprintf(tag, sizeof(tag), "interactive-root-shell-%d", static_cast<int>(getpid()));
             pr_success("interactive root shell active; exit or disconnect to finish\n");
+            /* The rooted victim child waits for the root-shell worker and
+             * exits when the shell exits. Waiting on it tracks the real shell
+             * lifetime, so a manual `setenforce 1` inside the shell does not
+             * make the parent tear down early. */
+            if (child > 0) {
+                int32_t child_status = 0;
+                while (waitpid(child, &child_status, 0) < 0 && errno == EINTR) {
+                }
+                pipes.mark_child_exited();
+            }
             if (config::runtime_config_snapshot().file_logging) {
                 const std::string &log_path = config::runtime_config_snapshot().ksu_log_path;
                 for (;;) {
@@ -100,9 +112,9 @@ namespace lsprivilege::session::frontend {
                     usleep(100000);
                 }
             } else {
-                /* The root script restores Enforcing in its EXIT trap.  While
-                 * permissive the app can read the enforce flag; the first
-                 * denied read after the shell exits means Enforcing is back. */
+                /* The shell worker's EXIT trap restores Enforcing before the
+                 * worker exits, so this should already be satisfied now that
+                 * waitpid() has returned. */
                 for (;;) {
                     if (attack::check_selinux_off() == 0) break;
                     usleep(100000);

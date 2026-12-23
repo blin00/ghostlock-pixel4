@@ -14,6 +14,7 @@
 #include <linux/capability.h>
 #include <sys/prctl.h>
 #include <sys/syscall.h>
+#include <sys/wait.h>
 
 #include <array>
 #include <poll.h>
@@ -148,10 +149,10 @@ namespace lsprivilege::session::victim {
             memcpy(script_buf.data(), content.data(), content.size());
             script_buf[content.size()] = 0;
         }
+        const bool interactive = config::runtime_config_snapshot().interactive_shell;
         pid_t worker = fork();
         if (worker == 0) {
-            if (config::runtime_config_snapshot().interactive_shell &&
-                isatty(STDIN_FILENO)) {
+            if (interactive && isatty(STDIN_FILENO)) {
                 /* Stay in the invoking terminal's session, but move the worker
                  * into its own foreground process group so /system/bin/sh -i
                  * gets a controlling tty and full job control. */
@@ -186,13 +187,18 @@ namespace lsprivilege::session::victim {
         }
         /* Drop the victim's copies of stdio too: the worker keeps its own
          * references so the invoking terminal/pipe sees EOF once the root
-         * shell exits. The worker is reparented to init when this child exits.
-         * Exiting releases this process's mapping of the exploit binary, so
-         * the binary is no longer held with ETXTBSY after handoff. */
+         * shell exits. In interactive mode wait for the worker so the parent
+         * can track the actual shell lifetime with waitpid() instead of
+         * inferring exit from the SELinux enforce flag. */
         close(STDIN_FILENO);
         close(STDOUT_FILENO);
         close(STDERR_FILENO);
         p.uid_write.reset();
+        if (interactive) {
+            int32_t worker_status = 0;
+            while (waitpid(worker, &worker_status, 0) < 0 && errno == EINTR) {
+            }
+        }
         _exit(0);
     }
 
