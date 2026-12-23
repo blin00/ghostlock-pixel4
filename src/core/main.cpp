@@ -169,7 +169,7 @@ int main(int argc, char **argv) {
         bool force_attack = false;
         bool status_record = false;
         bool builtin_pixel4 = false;
-        bool interactive_shell = false;
+        bool no_shell = false;
         bool file_logging = false;
         bool no_perf_chain = false;
         const char *shell_domain = nullptr;
@@ -181,8 +181,8 @@ int main(int argc, char **argv) {
                 app_call = true;
             } else if (std::string_view(argv[i]) == "--pixel4") {
                 builtin_pixel4 = true;
-            } else if (std::string_view(argv[i]) == "--shell") {
-                interactive_shell = true;
+            } else if (std::string_view(argv[i]) == "--no-shell") {
+                no_shell = true;
             } else if (std::string_view(argv[i]) == "--log-file") {
                 file_logging = true;
             } else if (std::string_view(argv[i]) == "--shell-domain" && i + 1 < argc) {
@@ -201,7 +201,7 @@ int main(int argc, char **argv) {
                 manager_package = argv[++i];
             } else {
                 pr_error("usage: %s [--pixel4 | --lsprivilege-app-call | --load-prebuilt-profile <bin>]"
-                " [--shell] [--shell-domain <context>] [--log-file] [--no-perf]"
+                " [--no-shell] [--shell-domain <context>] [--log-file] [--no-perf]"
                 " [--dump-kernel-log <dir>] [--manager-package <pkg>]"
                 " [--force-attack] [--enable-status-record]\n", argv[0]);
                 return 1;
@@ -218,6 +218,10 @@ int main(int argc, char **argv) {
         }
         if (status_record && !app_call) {
             pr_error("--enable-status-record requires --lsprivilege-app-call\n");
+            return 1;
+        }
+        if (no_shell && shell_domain != nullptr) {
+            pr_error("--shell-domain cannot be combined with --no-shell\n");
             return 1;
         }
         support::run_state::configure(status_record);
@@ -250,7 +254,7 @@ int main(int argc, char **argv) {
         }
 
         auto &session = session::g_exploit_session;
-        session.runtime.interactive_shell = interactive_shell;
+        session.runtime.interactive_shell = !no_shell;
         session.runtime.file_logging = file_logging;
         session.runtime.no_perf_chain = no_perf_chain;
         if (shell_domain != nullptr) session.runtime.shell_domain = shell_domain;

@@ -26,9 +26,8 @@ namespace lsprivilege::config {
         /* Unescaped daemon path and the app-selected manager package. */
         std::string ksud_path_raw;
         std::string manager_package;
-        /* --shell: hand the same terminal to a rooted interactive shell and
-         * let the handoff script restore Enforcing when it exits. */
-        bool interactive_shell = false;
+        /* Interactive root shell is the default; --no-shell disables it. */
+        bool interactive_shell = true;
         /* --log-file: enable the root-session log file and marker polling. */
         bool file_logging = false;
         /* Optional --shell-domain context switched before running sh -i. */
