@@ -103,14 +103,6 @@ namespace lsprivilege::binary_profile {
         constexpr Field kExecHandoff[] = {
             PLAIN("pre_dispatch_settle_ms",
                   execution.handoff_pre_dispatch_settle_ms),
-            PLAIN("module_poll_attempts",
-                  execution.handoff_module_poll_attempts),
-            PLAIN("module_poll_interval_ms",
-                  execution.handoff_module_poll_interval_ms),
-            PLAIN("enforce_poll_attempts",
-                  execution.handoff_enforce_poll_attempts),
-            PLAIN("enforce_poll_interval_ms",
-                  execution.handoff_enforce_poll_interval_ms),
         };
 
         constexpr Field kRouteSigreturn[] = {

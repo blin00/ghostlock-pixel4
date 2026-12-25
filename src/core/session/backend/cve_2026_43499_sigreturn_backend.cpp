@@ -20,7 +20,6 @@
 #include "kernel/target.h"
 #include "route/route_api.hpp"
 #include "route/route_policy.hpp"
-#include "session/handoff_probe.hpp"
 #include "session/victim_process.hpp"
 #include "support/decls.hpp"
 #include "support/fatal_error.hpp"

@@ -13,8 +13,7 @@ namespace lsprivilege::session::frontend {
     /* Batch 4 (D1=B) root_child frontend procedure: the handoff step, moved out
      * of the retired ExploitProcedure so the frontend is a pipeline component.
      * Statement order, ownership and the log text are unchanged. The child
-     * lifecycle (victim_context/process) and the KernelSU handoff verification
-     * (handoff_probe) stay separate concerns, as noted in frontend_contract. */
+     * lifecycle stays in victim_context/process, separate from this frontend. */
     StageResult run_root_child_handoff(ExploitSession &session, const VictimChain &chain);
 
     /* Availability is owned by component_catalog::frontend_available(); the
@@ -22,7 +21,7 @@ namespace lsprivilege::session::frontend {
     struct RootChildPolicy final {
         static constexpr runtime::FrontendKind kind = runtime::FrontendKind::RootChild;
 
-        /* Frontend step: settle, root-shell handoff and KernelSU late-load. */
+        /* Frontend step: settle and root-shell/script handoff. */
         [[nodiscard]] static StageResult run(ExploitSession &session, const VictimChain &chain);
     };
 

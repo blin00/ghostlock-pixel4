@@ -18,9 +18,7 @@ namespace lsprivilege::profile {
         uint32_t w1_attempts, w1_settle_us;
         uint32_t w2_attempts, w2_settle_us;
         uint32_t w3_chain_rounds, w3_attempts, w3_settle_us;
-        uint32_t handoff_pre_dispatch_settle_ms, handoff_module_poll_attempts;
-        uint32_t handoff_module_poll_interval_ms, handoff_enforce_poll_attempts;
-        uint32_t handoff_enforce_poll_interval_ms;
+        uint32_t handoff_pre_dispatch_settle_ms;
     };
 
     enum class RouteKind : uint8_t {
@@ -191,20 +189,7 @@ namespace lsprivilege::profile {
         LSPRIVILEGE_EXEC_U32(w3_attempts)
         LSPRIVILEGE_EXEC_U32(w3_settle_us)
         LSPRIVILEGE_EXEC_U32(handoff_pre_dispatch_settle_ms)
-        LSPRIVILEGE_EXEC_U32(handoff_module_poll_attempts)
-        LSPRIVILEGE_EXEC_U32(handoff_module_poll_interval_ms)
-        LSPRIVILEGE_EXEC_U32(handoff_enforce_poll_attempts)
-        LSPRIVILEGE_EXEC_U32(handoff_enforce_poll_interval_ms)
 #undef LSPRIVILEGE_EXEC_U32
-
-        [[nodiscard]] uint64_t session_settle_ms() const noexcept {
-            if (!loaded_) return 0;
-            return static_cast<uint64_t>(values_.execution.handoff_pre_dispatch_settle_ms) +
-                   static_cast<uint64_t>(values_.execution.handoff_module_poll_attempts) *
-                           values_.execution.handoff_module_poll_interval_ms +
-                   static_cast<uint64_t>(values_.execution.handoff_enforce_poll_attempts) *
-                           values_.execution.handoff_enforce_poll_interval_ms;
-        }
 
         [[nodiscard]] SigreturnLayout sigreturn_layout() const noexcept {
             if (!loaded_) return SigreturnLayout{};

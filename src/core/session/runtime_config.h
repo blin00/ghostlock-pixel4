@@ -26,12 +26,14 @@ namespace lsprivilege::config {
         /* Unescaped daemon path and the app-selected manager package. */
         std::string ksud_path_raw;
         std::string manager_package;
-        /* Interactive root shell is the default; --no-shell disables it. */
-        bool interactive_shell = true;
+        /* --script <command>: run this string via sh -c instead of the
+         * default interactive root shell. */
+        bool script_mode = false;
+        std::string script;
         /* --log-file: enable the root-session log file and marker polling. */
         bool file_logging = false;
-        /* Optional --shell-domain context switched before running sh -i. */
-        std::string shell_domain;
+        /* Optional --context value switched before running sh -i. */
+        std::string shell_context;
         /* Generated root handoff script; passed inline via sh -c. */
         std::string root_script_content;
         /* --no-perf: force the select/boot_id non-perf primitive. */

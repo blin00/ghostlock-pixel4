@@ -926,12 +926,12 @@ namespace lsprivilege::route::sigreturn_stack {
         char script[1536];
         int32_t n = 0;
         const bool file_logging = config::runtime_config_snapshot().file_logging;
-        if (config::runtime_config_snapshot().interactive_shell) {
+        if (!config::runtime_config_snapshot().script_mode) {
             char tag[64];
             snprintf(tag, sizeof(tag), "interactive-root-shell-%d", static_cast<int>(getpid()));
             char domain[128]{};
             const std::string &requested =
-                    config::runtime_config_snapshot().shell_domain;
+                    config::runtime_config_snapshot().shell_context;
             if (!requested.empty()) {
                 bool valid = requested.size() < sizeof(domain);
                 for (const char c : requested) {
@@ -942,15 +942,15 @@ namespace lsprivilege::route::sigreturn_stack {
                 if (valid) {
                     snprintf(domain, sizeof(domain), "%s", requested.c_str());
                 } else {
-                    pr_warning("ignoring invalid --shell-domain context\n");
+                    pr_warning("ignoring invalid --context value\n");
                 }
             }
             char domain_def[160]{};
             if (domain[0]) {
-                snprintf(domain_def, sizeof(domain_def), "SHELL_DOMAIN='%s'\n", domain);
+                snprintf(domain_def, sizeof(domain_def), "SHELL_CONTEXT='%s'\n", domain);
             }
             const char *shell_line = domain[0]
-                    ? "( echo \"$SHELL_DOMAIN\" > /proc/self/attr/current 2>/dev/null; "
+                    ? "( echo \"$SHELL_CONTEXT\" > /proc/self/attr/current 2>/dev/null; "
                       "exec /system/bin/sh -i )\n"
                     : "/system/bin/sh -i\n";
             if (file_logging) {
@@ -984,35 +984,11 @@ namespace lsprivilege::route::sigreturn_stack {
                     domain_def, shell_line);
             }
         } else {
-            if (file_logging) {
-                n = snprintf(
-                    script, sizeof(script),
-                    "#!/system/bin/sh\n"
-                    "PATH=/system/bin:/system/xbin:$PATH\n"
-                    "HOME_DIR='%s'\n"
-                    "LOG='%s'\n"
-                    "if [ -x \"$HOME_DIR/session.sh\" ]; then\n"
-                    "  exec \"$HOME_DIR/session.sh\"\n"
-                    "fi\n"
-                    "exec 9>\"$LOG\"\n"
-                    "echo \"[*] session start uid=$(id -u) enforce=Permissive\" >&9\n"
-                    "chmod 644 \"$LOG\" 2>/dev/null\n"
-                    "if /system/bin/setenforce 1; then\n"
-                    "  echo \"[*] %s enforce=Enforcing\" >&9\n"
-                    "fi\n",
-                    home.c_str(), log.c_str(), session::kSessionDoneMarker);
-            } else {
-                n = snprintf(
-                    script, sizeof(script),
-                    "#!/system/bin/sh\n"
-                    "PATH=/system/bin:/system/xbin:$PATH\n"
-                    "HOME_DIR='%s'\n"
-                    "if [ -x \"$HOME_DIR/session.sh\" ]; then\n"
-                    "  exec \"$HOME_DIR/session.sh\"\n"
-                    "fi\n"
-                    "/system/bin/setenforce 1\n",
-                    home.c_str());
-            }
+            /* --script: pass the supplied argument verbatim to sh -c. */
+            const std::string &requested = config::runtime_config_snapshot().script;
+            config::runtime_config_snapshot().root_script_content.assign(requested);
+            pr_info("sigreturn root script ready bytes=%zu\n", requested.size());
+            return true;
         }
         if (n <= 0 || static_cast<size_t>(n) >= sizeof(script)) return false;
         config::runtime_config_snapshot().root_script_content.assign(

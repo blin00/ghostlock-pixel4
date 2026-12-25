@@ -134,22 +134,29 @@ namespace lsprivilege::session::victim {
             int32_t fl = fcntl(fd, F_GETFD);
             if (fl >= 0) fcntl(fd, F_SETFD, fl | FD_CLOEXEC);
         }
-        /* Copy the generated script into process-stable stack storage before
-         * the worker fork/exec; it is passed to sh via -c, so no script file or
-         * /proc/self/fd path is needed. */
-        std::array<char, 2048> script_buf{};
-        {
-            const std::string &content =
-                    config::runtime_config_snapshot().root_script_content;
-            if (content.empty() || content.size() >= script_buf.size()) {
-                pr_warning("handoff: inline root script missing/size=%zu\n",
-                           content.size());
-                _exit(1);
-            }
-            memcpy(script_buf.data(), content.data(), content.size());
-            script_buf[content.size()] = 0;
+        /* Copy the handoff/script payload onto this process's stack before the
+         * worker fork/exec.  It is passed to sh via -c, so no script file or
+         * /proc/self/fd path is needed.  A stack copy also survives the fork
+         * without relying on post-fork heap storage. */
+        const bool script_mode = config::runtime_config_snapshot().script_mode;
+        const std::string &root_script =
+                config::runtime_config_snapshot().root_script_content;
+        if (root_script.empty() && !script_mode) {
+            pr_warning("handoff: inline root script missing/size=%zu\n",
+                       root_script.size());
+            _exit(1);
         }
-        const bool interactive = config::runtime_config_snapshot().interactive_shell;
+        constexpr size_t kMaxInlineScript = 131071;
+        if (root_script.size() > kMaxInlineScript) {
+            pr_warning("handoff: inline root script too large size=%zu\n",
+                       root_script.size());
+            _exit(1);
+        }
+        char *script_arg = static_cast<char *>(
+                __builtin_alloca(root_script.size() + 1));
+        memcpy(script_arg, root_script.data(), root_script.size());
+        script_arg[root_script.size()] = '\0';
+        const bool interactive = !script_mode;
         pid_t worker = fork();
         if (worker == 0) {
             if (interactive && isatty(STDIN_FILENO)) {
@@ -168,7 +175,21 @@ namespace lsprivilege::session::victim {
                 /* Detached session for non-interactive handoff. */
                 if (setsid() < 0) _exit(1);
             }
-            execl("/system/bin/sh", "sh", "-c", script_buf.data(),
+            if (script_mode) {
+                const std::string &context =
+                        config::runtime_config_snapshot().shell_context;
+                if (!context.empty()) {
+                    support::UniqueFd attr(
+                            open("/proc/self/attr/current", O_WRONLY | O_CLOEXEC));
+                    if (!attr.valid()) {
+                        pr_warning("handoff: open context attr failed errno=%d\n", errno);
+                    } else if (write(attr.get(), context.data(), context.size()) !=
+                               static_cast<ssize_t>(context.size())) {
+                        pr_warning("handoff: set context failed errno=%d\n", errno);
+                    }
+                }
+            }
+            execl("/system/bin/sh", "sh", "-c", script_arg,
                   static_cast<char *>(nullptr));
             pr_warning("execl inline root script failed errno=%d\n", errno);
             _exit(1);
@@ -187,17 +208,14 @@ namespace lsprivilege::session::victim {
         }
         /* Drop the victim's copies of stdio too: the worker keeps its own
          * references so the invoking terminal/pipe sees EOF once the root
-         * shell exits. In interactive mode wait for the worker so the parent
-         * can track the actual shell lifetime with waitpid() instead of
-         * inferring exit from the SELinux enforce flag. */
+         * shell/script exits. Wait for the worker in both modes so the parent
+         * tracks the real shell or script lifetime with waitpid(). */
         close(STDIN_FILENO);
         close(STDOUT_FILENO);
         close(STDERR_FILENO);
         p.uid_write.reset();
-        if (interactive) {
-            int32_t worker_status = 0;
-            while (waitpid(worker, &worker_status, 0) < 0 && errno == EINTR) {
-            }
+        int32_t worker_status = 0;
+        while (waitpid(worker, &worker_status, 0) < 0 && errno == EINTR) {
         }
         _exit(0);
     }

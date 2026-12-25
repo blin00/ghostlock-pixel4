@@ -85,19 +85,13 @@ int32_t main(void) {
     assert(align_rejected.code == route::ROUTE_FALLBACK_SAFE);
     assert(align_rejected.step == 30);
 
-    /* The Magisk settle is the profile's post-dispatch window, not a code
-     * constant: shipped tuning is pre + module + enforce = 25 000 ms. */
     profile::kernel_offsets tuned = complete;
     tuned.execution.handoff_pre_dispatch_settle_ms = 2000;
-    tuned.execution.handoff_module_poll_attempts = 30;
-    tuned.execution.handoff_module_poll_interval_ms = 100;
-    tuned.execution.handoff_enforce_poll_attempts = 200;
-    tuned.execution.handoff_enforce_poll_interval_ms = 100;
     const profile::TargetProfile tuned_profile = profile::TargetProfile::from(&tuned);
-    assert(tuned_profile.session_settle_ms() == 25000);
+    assert(tuned_profile.handoff_pre_dispatch_settle_ms() == 2000);
     profile::kernel_offsets untuned = complete;
     const profile::TargetProfile untuned_profile = profile::TargetProfile::from(&untuned);
-    assert(untuned_profile.session_settle_ms() == 0);
+    assert(untuned_profile.handoff_pre_dispatch_settle_ms() == 0);
 
     puts("sigreturn_stack_route_test: ok");
     return 0;

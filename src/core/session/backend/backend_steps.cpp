@@ -3,7 +3,6 @@
 #include "attack/ops.hpp"
 #include "common.h"
 #include "session/exploit_session.hpp"
-#include "session/handoff_probe.hpp"
 #include "session/runtime_config.h"
 #include "support/decls.hpp"
 #include "support/fatal_error.hpp"
@@ -12,8 +11,24 @@
 
 #include <cerrno>
 #include <csignal>
+#include <cstdio>
 
 namespace lsprivilege::session::backend {
+    namespace {
+        bool ksu_root_owned() noexcept {
+            /* KernelSU grants root through `su`; APatch grants root through
+             * `/system/bin/kp` (or `su` when sucompat is enabled). */
+            FILE *pipe = popen("(su -c 'id -u' || /system/bin/kp -c 'id -u') 2>/dev/null", "r");
+            if (pipe == nullptr) return false;
+            char buf[16] = {};
+            const char *line = fgets(buf, sizeof(buf), pipe);
+            pclose(pipe);
+            if (line == nullptr) return false;
+            while (*line == ' ' || *line == '\t') ++line;
+            return *line == '0';
+        }
+    } // namespace
+
     StageResult run_common_setup(ExploitSession &session,
                                  const profile::kernel_offsets &decoded,
                                  const char *debug_dir, bool force_attack) {

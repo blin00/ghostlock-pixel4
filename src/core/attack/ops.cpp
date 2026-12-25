@@ -34,10 +34,6 @@ namespace lsprivilege::attack {
         log_exec("stages.w3_attempts", e->w3_attempts);
         log_exec("stages.w3_settle_us", e->w3_settle_us);
         log_exec("handoff.pre_dispatch_settle_ms", e->handoff_pre_dispatch_settle_ms);
-        log_exec("handoff.module_poll_attempts", e->handoff_module_poll_attempts);
-        log_exec("handoff.module_poll_interval_ms", e->handoff_module_poll_interval_ms);
-        log_exec("handoff.enforce_poll_attempts", e->handoff_enforce_poll_attempts);
-        log_exec("handoff.enforce_poll_interval_ms", e->handoff_enforce_poll_interval_ms);
         pr_info("debug.execution.end\n");
     }
 

@@ -33,7 +33,6 @@ CXX_SRCS := \
   core/session/root_child_frontend.cpp \
   core/session/backend/backend_steps.cpp \
   core/session/backend/cve_2026_43499_sigreturn_backend.cpp \
-  core/session/handoff_probe.cpp \
   core/session/victim_process.cpp \
   core/session/victim_context.cpp \
   core/session/runtime_config.cpp \
