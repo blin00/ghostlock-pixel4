@@ -29,19 +29,6 @@ namespace lsprivilege::session::victim {
         if (poll(&pfd, 1, 3000) <= 0) return -1;
         return static_cast<int32_t>(read(fd, buf, bytes));
     }
-    /* W2 patches the victim's own cred fields in place (no init_cred pointer
- * swap/refcount teardown hazard), so normal handoff no longer keeps the
- * rooted child parked. This helper remains only for the legacy 'P' command;
- * oom_score_adj -1000 keeps lmkd from reclaiming it while parked. */
-    static void park_child_process_forever(void) {
-        support::UniqueFd adj(open("/proc/self/oom_score_adj", O_WRONLY | O_CLOEXEC));
-        if (adj.valid()) {
-            const char value[] = "-1000";
-            (void) write(adj.get(), value, sizeof(value) - 1);
-        }
-        for (;;) pause();
-    }
-
     static void child_main(VictimContext &p) {
         p.task_read.reset();
         p.cmd_write.reset();
@@ -102,11 +89,6 @@ namespace lsprivilege::session::victim {
                     close(probe_pipe[0]);
                 }
                 write(p.uid_write.get(), &code, sizeof(code));
-            } else if (cmd == 'P') {
-                /* w2 rooted this task; park */
-                p.cmd_read.reset();
-                p.uid_write.reset();
-                park_child_process_forever();
             } else if (cmd == 'G' || cmd == 'X') {
                 pr_info("handoff: root script inline bytes=%zu\n",
                         config::runtime_config_snapshot().root_script_content.size());

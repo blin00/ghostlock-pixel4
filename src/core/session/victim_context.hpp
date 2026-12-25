@@ -11,8 +11,7 @@ namespace lsprivilege::session::victim {
     /* Owns the six pipe ends of the victim protocol plus the child pid for one
  * W2/W3 chain. The child-side ends are closed by the fork child before
  * child_main runs; the parent-side ends are closed once their protocol step
- * is done. parked_cmd_w receives the cmd write end by move when a rooted child
- * is parked across W3 rounds.
+ * is done.
  *
  * Scope exit never signals the child: a rooted victim that reads EOF finishes
  * the root handoff on its own, so retirement is always explicit

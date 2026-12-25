@@ -21,8 +21,7 @@ namespace lsprivilege::session {
 
     /* State handed from the W2/W3 victim chain to the frontend handoff
      * (Batch 4 review P4). Ownership contract:
-     *   - session.victim / session.parked_victim* are the authority for the
-     *     child pid, its pipes and the parked child;
+     *   - session.victim is the authority for the child pid and its pipes;
      *   - VictimChain is a single-threaded, transferred stage summary: written
      *     by the backend before run() returns it and read by the frontend
      *     afterwards on the same thread (ever_rooted = a child was rooted,
