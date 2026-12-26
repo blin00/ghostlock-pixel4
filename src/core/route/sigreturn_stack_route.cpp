@@ -984,7 +984,7 @@ namespace lsprivilege::route::sigreturn_stack {
                     domain_def, shell_line);
             }
         } else {
-            /* --script: pass the supplied argument verbatim to sh -c. */
+            /* --command/-c: pass the supplied argument verbatim to sh -c. */
             const std::string &requested = config::runtime_config_snapshot().script;
             config::runtime_config_snapshot().root_script_content.assign(requested);
             pr_info("sigreturn root script ready bytes=%zu\n", requested.size());

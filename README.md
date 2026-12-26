@@ -14,7 +14,7 @@ Pixel 4 must be on the latest released software version - `13.0.0 (TP1A.221005.0
 
 To also set the selinux context of the shell, use `--context (context)` - even with selinux globally permissive, some checks still apply - e.g. for `setprop` to work, you need to be `u:r:vendor_init:s0`.
 
-To run a custom post-exploitation command as root instead of opening an interactive shell, use `--script (command)`; the argument is passed verbatim to `/system/bin/sh -c` (and selinux is not set back to enforcing afterwards).
+To run a custom post-exploitation command as root instead of opening an interactive shell, use `-c (command)`; the argument is passed verbatim to `/system/bin/sh -c` (and selinux is not set back to enforcing afterwards).
 
 # Credits
 * https://github.com/NebuSec/CyberMeowfia

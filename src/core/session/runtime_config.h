@@ -26,8 +26,8 @@ namespace lsprivilege::config {
         /* Unescaped daemon path and the app-selected manager package. */
         std::string ksud_path_raw;
         std::string manager_package;
-        /* --script <command>: run this string via sh -c instead of the
-         * default interactive root shell. */
+        /* --command <command> / -c <command>: run this string via sh -c
+         * instead of the default interactive root shell. */
         bool script_mode = false;
         std::string script;
         /* --log-file: enable the root-session log file and marker polling. */
