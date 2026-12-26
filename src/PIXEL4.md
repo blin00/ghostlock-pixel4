@@ -80,11 +80,13 @@ probe with a KernelSnitch + `rt_sigreturn` write primitive:
    (futex hash collisions; Pixel 4 `mm_struct` slab: 896-byte objects, 36 per
    order-3 slab, SLUB `cpu_partial=13`).
 2. It frees a targeted `mm_struct` slab, drains the per-CPU partial list
-   (16 spray slabs + 8 prepare slabs), closes the leak memfd, and reclaims the
-   page with up to 1400 SKBs across 32 socketpairs. The 4K/1K SKB linear-head
-   caches are pre-warmed so no other order-3 slab allocation consumes the
-   target page; the large reclaim spray also drains higher-order buddy blocks
-   if the freed slab coalesces.
+   (16 spray slabs + 8 prepare slabs), pre-fills the reclaim sockets with 2048
+   order-3 SKB messages while the target is still pinned, then closes the leak
+   memfd and immediately sends a 256-message capture burst. After the prefill
+   (while the target is still pinned) the 4K linear-head and `sk_buff` caches
+   are drained to leave 1600 free objects, so the post-free messages cannot
+   allocate a new kmalloc-4k order-3 slab for their head and steal the target
+   page before their order-3 frag lands in it.
 3. The same sigreturn-vregs waiter overwrite (`rt_mutex_adjust_prio_chain`)
    installs fake VMAs into the helper's `mm->mmap`; `/proc/self/maps` then
    exposes `mm->binfmt` (two 32-bit halves) and derives the KASLR slide.
@@ -99,11 +101,23 @@ App-specific tuning required on this Pixel 4:
   allocations pin each `mm_struct` with `/proc/<pid>/mem` (memfd holds
   `mm_count`) in batches of 8 and immediately SIGKILL/spin-reap the children on
   other CPUs. The target slab is filled by a short gated burst (35 pre, leak
-  child, 36 post) so no background `mm_struct` allocation can land in it; the
-  children are then pinned and reaped before the collision phase.
-- The parked KASLR-leak helper kills its KernelSnitch collision pthreads (raw
-  per-thread exit via a signal handler) and closes every inherited fd except
-  the sockets pinning the fake payload page. Once W1 installs the write channel,
+  child, 36 post) so no background `mm_struct` allocation can land in it. The
+  burst children are SIGKILLed but kept as unreaped zombies at a 1-in-4 stride
+  until the capture burst has queued the payload SKBs; this keeps the
+  `task_struct`/`sighand` order-3 slab pages (including the target slab's
+  order-3 buddy) allocated so the freed target slab cannot coalesce into a
+  higher-order block behind the reclaim allocation. The remaining children are
+  reaped immediately, and the kept zombies are reaped right after the capture
+  burst (well below the phantom-process limit).
+- The parked KASLR-leak helper and the inner leak child both kill their
+  KernelSnitch collision pthreads (raw per-thread exit via a signal handler)
+  and wait for them so the pinned `mm_struct` is the only remaining reference.
+  The SIGUSR2 handler is installed and unblocked before collision discovery
+  spawns the pthreads, and the raw `clone(SIGCHLD)` child uses raw
+  `SYS_getpid` because bionic's cached `getpid()` still names the parent after
+  a raw clone (otherwise `tgkill` fails with ESRCH and the threads survive).
+  The parked helper then closes every inherited fd except the sockets pinning
+  the fake payload page. Once W1 installs the write channel,
   the parent recovers the original VMA head from the still-intact `mm_rb` tree,
   restores `mm->mmap` to it, and kills/reaps the helper. Its normal
   `exit_mmap()` then frees page tables and flushes TLB/ASID state (merely

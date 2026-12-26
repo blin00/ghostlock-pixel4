@@ -244,16 +244,15 @@ namespace lsprivilege::kernelsnitch {
          * warning in the build). MM_ORDER is small; the value is unchanged. */
         const size_t mm_slab_sz =
                 static_cast<size_t>(PAGE_SIZE) << ks->mm_slab_order;
-        for (size_t coarse_addr = range->start; (coarse_addr < range->end) && !ks->found; coarse_addr += COARSE_SZ) {
+        for (size_t coarse_addr = range->start; (coarse_addr < range->end) && !ks->found; ) {
             if ((coarse_addr % (1ULL << 40)) == 0)
                 if (ks->verbose)
                     pr_info("[% 3zd] [%016zx-%016llx]\n", range->id, coarse_addr,
                             coarse_addr + (1ULL << 40));
             size_t slab_end = lsprivilege::kernelsnitch::scan_limit(coarse_addr, COARSE_SZ, range->end);
-            for (size_t slab_addr = coarse_addr; (slab_addr < slab_end) && !ks->found; slab_addr += mm_slab_sz) {
+            for (size_t slab_addr = coarse_addr; (slab_addr < slab_end) && !ks->found; ) {
                 size_t slab_limit = lsprivilege::kernelsnitch::scan_limit(slab_addr, mm_slab_sz, slab_end);
-                for (size_t mm_struct_candidate = slab_addr; (mm_struct_candidate < slab_limit) && !ks->found;
-                     mm_struct_candidate += ks->mm_struct_sz) {
+                for (size_t mm_struct_candidate = slab_addr; (mm_struct_candidate < slab_limit) && !ks->found; ) {
                     if (mm_leak_arg->try_canonical) {
                         size_t canonical_candidate = (mm_struct_candidate & ~(0xfULL << 56)) | (0xfULL << 56);
                         if (__mm_candidate_matches(ks, canonical_candidate)) {
@@ -273,8 +272,19 @@ namespace lsprivilege::kernelsnitch {
                             }
                         }
                     }
+                    if (ks->mm_struct_sz == 0) break;
+                    const size_t next_candidate = mm_struct_candidate + ks->mm_struct_sz;
+                    if (next_candidate <= mm_struct_candidate) break;
+                    mm_struct_candidate = next_candidate;
                 }
+                if (mm_slab_sz == 0) break;
+                const size_t next_slab = slab_addr + mm_slab_sz;
+                if (next_slab <= slab_addr) break;
+                slab_addr = next_slab;
             }
+            const size_t next_coarse = coarse_addr + COARSE_SZ;
+            if (next_coarse <= coarse_addr) break;
+            coarse_addr = next_coarse;
         }
         free(mm_leak_arg);
         return 0;
